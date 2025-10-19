@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exact User Locality</title>
+  <style>
+    body {
+      font-family: system-ui;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    button {
+      background: #0078ff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h2>📍 Get Exact User Locality (like Benipatti, Bihar)</h2>
+  <button id="btn">Get My Exact Location</button>
+  <div id="result">Click above to get your location...</div>
+
+  <script>
+    async function getExactLocality(lat, lon) {
+      const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&addressdetails=1`;
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      const data = await res.json();
+      const addr = data.address || {};
+
+      // Pick smallest + most accurate name combination
+      const area =
+        addr.village ||
+        addr.town ||
+        addr.suburb ||
+        addr.hamlet ||
+        addr.neighbourhood ||
+        addr.quarter ||
+        addr.locality ||
+        addr.city_district ||
+        addr.county ||
+        addr.state_district ||
+        addr.city ||
+        "Unknown Area";
+
+      // Attach state or district for clear result
+      const region = addr.state || addr.county || "";
+      const country = addr.country || "";
+
+      // Make a clean readable name like: Benipatti, Bihar
+      const exactLocality = [area, region].filter(Boolean).join(", ");
+
+      return {
+        exactLocality,
+        fullAddress: data.display_name,
+        raw: addr,
+      };
+    }
+
+    document.getElementById("btn").addEventListener("click", () => {
+      const result = document.getElementById("result");
+
+      if (!navigator.geolocation) {
+        result.textContent = "❌ Geolocation not supported in your browser.";
+        return;
+      }
+
+      result.textContent = "Getting your live location...";
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+
+          try {
+            const info = await getExactLocality(latitude, longitude);
+            result.innerHTML = `
+              <h3>✅ Exact Locality Found</h3>
+              <p><strong>Exact Locality:</strong> ${info.exactLocality}</p>
+              <p><strong>Full Address:</strong> ${info.fullAddress}</p>
+            `;
+            console.log("Raw data:", info.raw);
+          } catch (err) {
+            result.textContent = "❌ Error: " + err.message;
+          }
+        },
+        (err) => {
+          result.textContent = "❌ Error getting location: " + err.message;
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
+        }
+      );
+    });
+  </script>
+</body>
+</html>
